@@ -1,0 +1,55 @@
+import logging
+from telegram import Update
+from telegram.ext import ApplicationBuilder, ContextTypes, MessageHandler, filters
+
+# --- CONFIGURATION ---
+BOT_TOKEN = 'YOUR_BOT_TOKEN_HERE'  # Paste your token from BotFather
+SOURCE_CHAT_ID = -100123456789     # The ID of the channel posts come FROM
+DESTINATION_CHAT_ID = -100987654321 # The ID of the channel/group to send TO
+
+# Enable logging to see errors
+logging.basicConfig(
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    level=logging.INFO
+)
+
+async def forward_post(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    This function triggers whenever the bot sees a new message.
+    It checks if the message is from the SOURCE channel, and if so, forwards it.
+    """
+    # 1. Check if the message is actually from the source channel
+    if update.effective_chat.id == SOURCE_CHAT_ID:
+        try:
+            # OPTION A: Forward (Keeps the "Forwarded from..." tag)
+            await context.bot.forward_message(
+                chat_id=DESTINATION_CHAT_ID,
+                from_chat_id=SOURCE_CHAT_ID,
+                message_id=update.effective_message.id
+            )
+            
+            # OPTION B: Copy (Sends a fresh copy without "Forwarded from" tag)
+            # Uncomment the lines below and delete Option A if you prefer this
+            # await context.bot.copy_message(
+            #     chat_id=DESTINATION_CHAT_ID,
+            #     from_chat_id=SOURCE_CHAT_ID,
+            #     message_id=update.effective_message.id
+            # )
+            
+            logging.info(f"Post forwarded successfully: {update.effective_message.id}")
+        
+        except Exception as e:
+            logging.error(f"Error forwarding message: {e}")
+
+if __name__ == '__main__':
+    # Build the application
+    application = ApplicationBuilder().token(BOT_TOKEN).build()
+
+    # Add a handler that listens to ALL updates (channel posts are 'channel_post')
+    # filters.Chat(SOURCE_CHAT_ID) ensures we only process messages from that specific channel
+    handler = MessageHandler(filters.Chat(SOURCE_CHAT_ID) & (filters.TEXT | filters.PHOTO | filters.VIDEO | filters.Document.ALL), forward_post)
+    
+    application.add_handler(handler)
+
+    print("Bot is running...")
+    application.run_polling()
